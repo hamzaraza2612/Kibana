@@ -13,10 +13,13 @@ permissions:
 
 jobs:
   build-ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: xcodebuild -version; ls /Applications | grep -i xcode
 
       - uses: actions/setup-node@v4
         with:
@@ -97,7 +100,8 @@ jobs:
         run: |
           touch build.log
           { echo "run ${{ github.run_number }} commit ${{ github.sha }}"; echo "--- errors ---";
-            grep -n -E "error:|Error:|ERR!|fatal|FAILED" build.log | head -80;
+            grep -n -E "error:|Error:|ERR!|fatal|FAILED" build.log | head -40;
+            echo "--- context ---"; grep -n -B3 -A25 -E "error:" build.log | grep -v "^[0-9]*-note:" | head -200;
             echo "--- tail ---"; tail -150 build.log; } > /tmp/failure.txt
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
           git fetch origin build-logs || true
