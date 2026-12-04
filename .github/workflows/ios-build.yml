@@ -61,7 +61,9 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             build 2>&1 | tee -a ../../build.log | grep -E "error:|warning: unable|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Build/Products/Release-iphoneos
+          APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
+          test -f "$APP/Info.plist" && test -f "$APP/$SCHEME" && test -f "$APP/main.jsbundle"
+          echo "App binary OK: $APP"
 
       - name: Package IPA
         run: |
