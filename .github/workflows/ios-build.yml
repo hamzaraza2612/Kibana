@@ -60,9 +60,15 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tee -a ../../build.log | grep -E "error:|warning: unable|BUILD (SUCCEEDED|FAILED)" || true
+            build > xcb.out 2>&1 || XCB_FAIL=1
+          cat xcb.out >> ../../build.log
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" xcb.out | head -40 || true
+          if [ -n "$XCB_FAIL" ]; then echo "xcodebuild failed"; exit 1; fi
           APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
-          test -f "$APP/Info.plist" && test -f "$APP/$SCHEME" && test -f "$APP/main.jsbundle"
+          ls -la "$APP" | head -30
+          for f in Info.plist "$SCHEME" main.jsbundle; do
+            if [ ! -f "$APP/$f" ]; then echo "missing $f in app bundle"; exit 1; fi
+          done
           echo "App binary OK: $APP"
 
       - name: Package IPA
