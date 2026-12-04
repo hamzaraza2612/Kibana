@@ -7,7 +7,7 @@ Copy these into Play Console. Character limits are Google's.
 | Field | Value |
 |---|---|
 | App name (30) | StackLens |
-| Package | com.KVisiualize.stacklens |
+| Package | com.kvisualize.stacklens |
 | Category | Business (or: Tools) |
 | Tags | Business tools, Productivity |
 | Contact email | (your email) |
