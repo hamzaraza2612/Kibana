@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "mobile/**"
+      - "scripts/**"
       - ".github/workflows/ios-build.yml"
 
 permissions:
@@ -18,25 +19,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Show Xcode
-        run: xcodebuild -version; ls /Applications | grep -i xcode
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Create Expo project
+      - name: Prepare Expo project
         run: |
           exec > >(tee -a "$GITHUB_WORKSPACE/build.log") 2>&1
-          npx --yes create-expo-app@latest build-app --template blank
-          cd build-app
-          npx expo install react-native-webview @react-native-async-storage/async-storage \
-            react-native-safe-area-context expo-secure-store expo-build-properties
-          rm -f App.tsx App.ts
-          cp ../mobile/App.js ./App.js
-          cp ../mobile/app.json ./app.json
-          ls -la
-          cat package.json
+          xcodebuild -version
+          bash scripts/prepare.sh "${{ github.run_number }}"
 
       - name: Generate native iOS project
         working-directory: build-app
@@ -49,7 +40,6 @@ jobs:
       - name: Build app (no code signing)
         working-directory: build-app/ios
         run: |
-          set -o pipefail
           WS=$(ls -d *.xcworkspace | head -1)
           SCHEME="${WS%.xcworkspace}"
           echo "Workspace: $WS  Scheme: $SCHEME"
@@ -66,9 +56,8 @@ jobs:
             build > xcb.out 2>&1 || XCB_FAIL=1
           cat xcb.out >> ../../build.log
           grep -E "error:|BUILD (SUCCEEDED|FAILED)" xcb.out | head -40 || true
-          if [ -n "$XCB_FAIL" ]; then echo "xcodebuild failed"; exit 1; fi
+          if [ -n "${XCB_FAIL:-}" ]; then echo "xcodebuild failed"; exit 1; fi
           APP=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
-          ls -la "$APP" | head -30
           for f in Info.plist "$SCHEME" main.jsbundle; do
             if [ ! -f "$APP/$f" ]; then echo "missing $f in app bundle"; exit 1; fi
           done
@@ -79,35 +68,35 @@ jobs:
           APP=$(ls -d build-app/ios/build/Build/Products/Release-iphoneos/*.app | head -1)
           mkdir -p Payload
           cp -R "$APP" Payload/
-          zip -qry KibanaMobile-unsigned.ipa Payload
-          ls -lh KibanaMobile-unsigned.ipa
+          zip -qry StackLens-unsigned.ipa Payload
+          ls -lh StackLens-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
-          name: kibana-ios-unsigned
-          path: KibanaMobile-unsigned.ipa
+          name: stacklens-ios-unsigned
+          path: StackLens-unsigned.ipa
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ios-build-${{ github.run_number }}
-          name: iOS build ${{ github.run_number }}
+          tag_name: ios-${{ github.run_number }}
+          name: StackLens iOS build ${{ github.run_number }}
           body: Unsigned IPA. Install with Sideloadly using your Apple ID.
-          files: KibanaMobile-unsigned.ipa
+          files: StackLens-unsigned.ipa
 
-      - name: Save failure log to build-logs branch
+      - name: Save failure log to build-logs-ios branch
         if: failure()
         run: |
           touch build.log
-          { echo "run ${{ github.run_number }} commit ${{ github.sha }}"; echo "--- errors ---";
+          { echo "ios run ${{ github.run_number }} commit ${{ github.sha }}"; echo "--- errors ---";
             grep -n -E "error:|Error:|ERR!|fatal|FAILED" build.log | head -40;
             echo "--- context ---"; grep -n -B3 -A25 -E "error:" build.log | grep -v "^[0-9]*-note:" | head -200;
             echo "--- tail ---"; tail -150 build.log; } > /tmp/failure.txt
           git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
-          git fetch origin build-logs || true
-          git checkout -B build-logs
+          git fetch origin build-logs-ios || true
+          git checkout -B build-logs-ios
           git rm -rq --cached . || true
-          cp /tmp/failure.txt failure.txt
-          git add -f failure.txt
-          git commit -m "failure log run ${{ github.run_number }}"
-          git push -f origin build-logs
+          cp /tmp/failure.txt ios-failure.txt
+          git add -f ios-failure.txt
+          git commit -m "ios failure log run ${{ github.run_number }}"
+          git push -f origin build-logs-ios
